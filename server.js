@@ -9,38 +9,65 @@ dotenv.config();
 
 const app = express();
 const upload = multer({ dest: 'uploads/' });
-const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+const PORT = process.env.PORT || 8080;
+
+const client = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY
+});
 
 app.use(cors());
 
+app.get('/', (req, res) => {
+  res.send('Backend cheminette vocale actif');
+});
+
+app.get('/status', (req, res) => {
+  res.json({
+    ok: true,
+    message: 'Backend vocal actif',
+    port: PORT
+  });
+});
+
 app.post('/transcribe', upload.single('audio'), async (req, res) => {
+  console.log('Requete /transcribe recue');
+
   if (!req.file) {
+    console.log('Aucun fichier audio recu');
     return res.status(400).json({ text: '' });
   }
 
   try {
+    console.log('Fichier audio recu :', req.file.path);
+
     const transcription = await client.audio.transcriptions.create({
       file: fs.createReadStream(req.file.path),
-      model: 'gpt-4o-mini-transcribe',
+      model: 'whisper-1',
       language: 'fr'
     });
 
     fs.unlinkSync(req.file.path);
 
+    console.log('Texte reconnu :', transcription.text);
+
     res.json({
       text: transcription.text || ''
     });
   } catch (err) {
-    console.error(err);
+    console.error('Erreur OpenAI :', err);
 
     try {
       fs.unlinkSync(req.file.path);
     } catch {}
 
-    res.status(500).json({ text: '' });
+    res.status(500).json({
+      text: '',
+      error: 'transcription_failed'
+    });
   }
 });
 
-app.listen(process.env.PORT || 3010, () => {
-  console.log(`Backend cheminette vocale actif sur port ${process.env.PORT || 3010}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Backend cheminette vocale actif sur port ${PORT}`);
 });
