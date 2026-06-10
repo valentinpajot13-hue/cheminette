@@ -32,17 +32,14 @@ app.get('/status', (req, res) => {
 
 app.get('/test-openai', async (req, res) => {
   try {
-    const models = await client.models.list();
-
-    res.json({
-      ok: true
-    });
+    await client.models.list();
+    res.json({ ok: true });
   } catch (err) {
-    console.error(err);
-
+    console.error('Erreur test OpenAI :', err);
     res.json({
       ok: false,
-      error: err.message
+      message: err.message,
+      code: err.code || null
     });
   }
 });
@@ -52,35 +49,46 @@ app.post('/transcribe', upload.single('audio'), async (req, res) => {
 
   if (!req.file) {
     console.log('Aucun fichier audio recu');
-    return res.status(400).json({ text: '' });
+    return res.status(400).json({ text: '', error: 'no_audio' });
+  }
+
+  console.log('Fichier audio recu :', req.file.path);
+  console.log('Taille audio :', req.file.size);
+  console.log('Type audio :', req.file.mimetype);
+
+  if (!req.file.size || req.file.size < 500) {
+    try { fs.unlinkSync(req.file.path); } catch {}
+    return res.status(400).json({
+      text: '',
+      error: 'audio_too_small'
+    });
   }
 
   try {
-    console.log('Fichier audio recu :', req.file.path);
-
     const transcription = await client.audio.transcriptions.create({
       file: fs.createReadStream(req.file.path),
       model: 'whisper-1',
       language: 'fr'
     });
 
-    fs.unlinkSync(req.file.path);
+    try { fs.unlinkSync(req.file.path); } catch {}
 
     console.log('Texte reconnu :', transcription.text);
 
-    res.json({
+    return res.json({
       text: transcription.text || ''
     });
+
   } catch (err) {
     console.error('Erreur OpenAI :', err);
 
-    try {
-      fs.unlinkSync(req.file.path);
-    } catch {}
+    try { fs.unlinkSync(req.file.path); } catch {}
 
-    res.status(500).json({
+    return res.status(500).json({
       text: '',
-      error: 'transcription_failed'
+      error: 'transcription_failed',
+      message: err.message,
+      code: err.code || null
     });
   }
 });
