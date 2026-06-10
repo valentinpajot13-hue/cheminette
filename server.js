@@ -30,6 +30,23 @@ app.get('/status', (req, res) => {
   });
 });
 
+app.get('/test-openai', async (req, res) => {
+  try {
+    const models = await client.models.list();
+
+    res.json({
+      ok: true
+    });
+  } catch (err) {
+    console.error(err);
+
+    res.json({
+      ok: false,
+      error: err.message
+    });
+  }
+});
+
 app.post('/transcribe', upload.single('audio'), async (req, res) => {
   console.log('Requete /transcribe recue');
 
