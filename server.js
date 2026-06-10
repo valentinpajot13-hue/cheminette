@@ -13,7 +13,9 @@ const upload = multer({ dest: 'uploads/' });
 const PORT = process.env.PORT || 8080;
 
 const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
+  apiKey: process.env.OPENAI_API_KEY,
+  timeout: 60000,
+  maxRetries: 3
 });
 
 app.use(cors());
